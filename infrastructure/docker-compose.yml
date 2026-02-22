@@ -1,0 +1,186 @@
+version: "3.9"
+
+networks:
+  cervixai-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  ml_models:
+
+services:
+  # ──────────────────────────────────────
+  # PostgreSQL 16
+  # ──────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: cervixai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cervixai}
+      POSTGRES_USER: ${POSTGRES_USER:-cervixai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_postgres}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    networks:
+      - cervixai-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cervixai} -d ${POSTGRES_DB:-cervixai}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────
+  # Redis 7
+  # ──────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: cervixai-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - cervixai-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────
+  # MinIO (S3-compatible Object Storage)
+  # ──────────────────────────────────────
+  minio:
+    image: minio/minio:latest
+    container_name: cervixai-minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-changeme_minio}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    command: server /data --console-address ":9001"
+    networks:
+      - cervixai-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ──────────────────────────────────────
+  # ML Service (TensorFlow + EfficientNetB0)
+  # ──────────────────────────────────────
+  ml-service:
+    build:
+      context: ../services/ml-service
+      dockerfile: Dockerfile
+    container_name: cervixai-ml-service
+    restart: unless-stopped
+    environment:
+      MODEL_PATH: /models/efficientnet_cervix_best.h5
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - ml_models:/models
+    ports:
+      - "8001:8001"
+    networks:
+      - cervixai-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+    depends_on:
+      - redis
+
+  # ──────────────────────────────────────
+  # Backend API (FastAPI)
+  # ──────────────────────────────────────
+  backend:
+    build:
+      context: ../services/backend
+      dockerfile: Dockerfile
+    container_name: cervixai-backend
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      MINIO_ENDPOINT: minio:9000
+      ML_SERVICE_URL: http://ml-service:8001
+    ports:
+      - "8000:8000"
+    networks:
+      - cervixai-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      ml-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ──────────────────────────────────────
+  # Web Dashboard (Next.js 14)
+  # ──────────────────────────────────────
+  web:
+    build:
+      context: ../apps/web
+      dockerfile: Dockerfile
+    container_name: cervixai-web
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:80/api/v1
+      FASTAPI_INTERNAL_URL: http://backend:8000
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-changeme_nextauth_secret}
+      NEXTAUTH_URL: http://localhost:3000
+    ports:
+      - "3000:3000"
+    networks:
+      - cervixai-net
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # ──────────────────────────────────────
+  # Nginx Reverse Proxy
+  # ──────────────────────────────────────
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    container_name: cervixai-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - cervixai-net
+    depends_on:
+      - backend
+      - web
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3

@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "CervixAI",
+    "slug": "cervixai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "cervixai",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1e3a5f"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.cervixai.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Camera is required to capture colposcopic images for AI-assisted screening.",
+        "NSPhotoLibraryUsageDescription": "Photo library access is required to select colposcopic images."
+      }
+    },
+    "android": {
+      "package": "com.cervixai.app",
+      "permissions": ["CAMERA", "READ_EXTERNAL_STORAGE", "READ_MEDIA_IMAGES"]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-camera",
+      "expo-image-picker",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Allow CervixAI to access Face ID for secure authentication."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

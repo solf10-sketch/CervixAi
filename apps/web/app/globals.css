@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-brand: 30 58 95;
+  }
+}
+
+@layer components {
+  .risk-badge {
+    @apply inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border-2;
+  }
+  .risk-normal      { @apply bg-green-50 text-green-700 border-green-500; }
+  .risk-intermediary { @apply bg-yellow-50 text-yellow-700 border-yellow-500; }
+  .risk-high        { @apply bg-red-50 text-red-700 border-red-500; }
+  .risk-inconclusive { @apply bg-gray-50 text-gray-600 border-gray-400; }
+
+  .card { @apply bg-white rounded-xl shadow-sm border border-slate-100 p-6; }
+  .btn-primary { @apply bg-[#1e3a5f] text-white font-semibold px-4 py-2 rounded-lg hover:bg-[#1e40af] transition-colors; }
+  .btn-secondary { @apply bg-slate-100 text-slate-700 font-semibold px-4 py-2 rounded-lg hover:bg-slate-200 transition-colors; }
+}

@@ -1,0 +1,52 @@
+# ── Segredos / Configuração local ──────────────────────────
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.crt
+
+# ── Python ──────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+
+# ── Node.js ─────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ── Next.js ─────────────────────────────────────────────────
+.next/
+out/
+
+# ── ML / Modelos treinados ───────────────────────────────────
+*.h5
+*.pb
+*.tflite
+services/ml-service/data/
+services/ml-service/models/
+
+# ── Docker ───────────────────────────────────────────────────
+infrastructure/nginx/certs/
+
+# ── IDEs ────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ── Logs ────────────────────────────────────────────────────
+*.log
+logs/
